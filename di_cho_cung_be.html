@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đi chợ cùng bé</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: linear-gradient(#fff7d6, #ffe0b3); color: #233; min-height: 100vh; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; background: #ff8c42; color: #fff; }
+  header h1 { margin: 0; font-size: 28px; }
+  .stat { font-size: 22px; font-weight: bold; }
+  button.sound { background: #fff; color: #ff8c42; border: none; border-radius: 12px; padding: 8px 14px; font-size: 18px; font-weight: bold; cursor: pointer; }
+  .road { display: flex; justify-content: space-between; margin: 16px 20px 0; padding: 10px; background: #fff; border-radius: 16px; box-shadow: 0 3px 0 #e0b070; }
+  .stall { flex: 1; text-align: center; font-size: 34px; opacity: .35; transition: .3s; }
+  .stall.done { opacity: 1; }
+  .stall.current { opacity: 1; transform: scale(1.25); }
+  .stall small { display: block; font-size: 14px; font-weight: bold; }
+  .card { margin: 18px 20px; background: #fff; border-radius: 20px; padding: 22px; box-shadow: 0 5px 0 #e0b070; text-align: center; }
+  .seller { font-size: 60px; }
+  .question { font-size: 26px; font-weight: bold; line-height: 1.4; margin: 10px 0 20px; }
+  .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .answers button { font-size: 32px; font-weight: bold; padding: 16px; border: none; border-radius: 16px; background: #4fc3f7; color: #fff; cursor: pointer; box-shadow: 0 5px 0 #1e88b8; }
+  .answers button:active { transform: translateY(3px); box-shadow: 0 2px 0 #1e88b8; }
+  .answers button.right { background: #66bb6a; box-shadow: 0 5px 0 #388e3c; }
+  .answers button.wrong { background: #ef5350; box-shadow: 0 5px 0 #b71c1c; }
+  .feedback { min-height: 60px; margin-top: 18px; font-size: 22px; line-height: 1.4; }
+  .feedback.ok { color: #2e7d32; }
+  .feedback.no { color: #c62828; }
+  .next { margin-top: 10px; font-size: 22px; font-weight: bold; padding: 12px 28px; border: none; border-radius: 14px; background: #ffca28; cursor: pointer; box-shadow: 0 4px 0 #c79a00; display: none; }
+  .basket { margin: 0 20px; font-size: 34px; text-align: center; }
+  .basket span.label { font-size: 20px; font-weight: bold; vertical-align: middle; }
+  .end { display: none; }
+  .end .big { font-size: 80px; }
+  .end h2 { font-size: 34px; color: #ff8c42; margin: 8px 0; }
+  .end p { font-size: 24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🛒 Đi chợ cùng bé</h1>
+  <div class="stat">⭐ Điểm: <span id="score">0</span></div>
+  <button class="sound" id="soundBtn">🔊 Âm thanh: bật</button>
+</header>
+
+<div class="road" id="road"></div>
+
+<div class="card" id="play">
+  <div class="seller" id="seller"></div>
+  <div class="question" id="question"></div>
+  <div class="answers" id="answers"></div>
+  <div class="feedback" id="feedback"></div>
+  <button class="next" id="nextBtn">Sang gian hàng tiếp theo ➜</button>
+</div>
+
+<div class="card end" id="end">
+  <div class="big">🏠🎉</div>
+  <h2>Bé đã đi chợ xong và về nhà!</h2>
+  <p id="summary"></p>
+  <button class="next" style="display:inline-block" onclick="start()">Chơi lại</button>
+</div>
+
+<div class="basket"><span class="label">Giỏ hàng: </span><span id="basket"></span></div>
+
+<script>
+// Dữ liệu: đổi số đo đại lượng ra số thập phân (Bài 12) và làm tròn số thập phân (Bài 13)
+const STALLS = [
+  { icon: "🍊", name: "Trái cây",
+    q: "Bác bán hàng cân cho mẹ 2 kg 350 g cam. Khối lượng cam là bao nhiêu ki-lô-gam?",
+    options: ["2,35", "23,5", "2,035", "2,53"], answer: "2,35",
+    why: "1 kg = 1000 g nên 350 g = 0,350 kg = 0,35 kg. Vậy 2 kg 350 g = 2,35 kg." },
+  { icon: "🧵", name: "Vải",
+    q: "Tấm vải dài 3 m 5 cm. Độ dài tấm vải là bao nhiêu mét?",
+    options: ["3,5", "3,05", "3,005", "30,5"], answer: "3,05",
+    why: "1 m = 100 cm nên 5 cm = 0,05 m (chữ số 5 ở hàng phần trăm). Vậy 3 m 5 cm = 3,05 m, không phải 3,5 m." },
+  { icon: "🥬", name: "Rau",
+    q: "Bó rau cải nặng 450 g. Bó rau nặng bao nhiêu ki-lô-gam?",
+    options: ["4,5", "0,45", "0,045", "45,0"], answer: "0,45",
+    why: "450 g = 450/1000 kg = 0,45 kg. Chưa đủ 1 kg nên phần nguyên là 0." },
+  { icon: "🥩", name: "Thịt",
+    q: "Miếng thịt nặng 1,275 kg. Làm tròn khối lượng đến hàng phần mười.",
+    options: ["1,2", "1,3", "1,28", "1,0"], answer: "1,3",
+    why: "Xét chữ số hàng phần trăm là 7 (lớn hơn hoặc bằng 5) nên làm tròn lên: 1,275 ≈ 1,3 kg." },
+  { icon: "🌾", name: "Gạo",
+    q: "Mẹ mua 5 kg 50 g gạo nếp. Khối lượng gạo là bao nhiêu ki-lô-gam?",
+    options: ["5,5", "5,05", "5,005", "50,5"], answer: "5,05",
+    why: "50 g = 50/1000 kg = 0,050 kg = 0,05 kg. Vậy 5 kg 50 g = 5,05 kg." },
+  { icon: "🍉", name: "Dưa hấu",
+    q: "Quả dưa hấu nặng 2,476 kg. Làm tròn khối lượng đến hàng phần trăm.",
+    options: ["2,47", "2,48", "2,5", "2,4"], answer: "2,48",
+    why: "Xét chữ số hàng phần nghìn là 6 (lớn hơn hoặc bằng 5) nên chữ số hàng phần trăm tăng thêm 1: 2,476 ≈ 2,48 kg." }
+];
+const PRAISE = ["Giỏi quá!", "Chính xác!", "Tuyệt vời!", "Đúng rồi, bé thật thông minh!"];
+
+let idx, score, correct, soundOn = true, answered, wrongThis;
+const $ = id => document.getElementById(id);
+
+function beep(ok) {
+  if (!soundOn) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const notes = ok ? [523, 659, 784] : [300, 200];
+    notes.forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = ok ? "triangle" : "sawtooth"; o.frequency.value = f;
+      g.gain.value = 0.15; o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime + i * 0.12); o.stop(ctx.currentTime + i * 0.12 + 0.12);
+    });
+  } catch (e) {}
+}
+
+function drawRoad() {
+  $("road").innerHTML = STALLS.map((s, i) =>
+    `<div class="stall ${i < idx ? "done" : ""} ${i === idx ? "current" : ""}">${s.icon}<small>${s.name}</small></div>`
+  ).join("");
+}
+
+function shuffle(a) { return a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(p => p[1]); }
+
+function show() {
+  answered = false; wrongThis = false;
+  const s = STALLS[idx];
+  drawRoad();
+  $("seller").textContent = "🧑‍🌾" + s.icon;
+  $("question").textContent = `Gian hàng ${idx + 1}/${STALLS.length} – ${s.name}: ${s.q}`;
+  $("feedback").textContent = ""; $("feedback").className = "feedback";
+  $("nextBtn").style.display = "none";
+  $("answers").innerHTML = "";
+  shuffle(s.options).forEach(opt => {
+    const b = document.createElement("button");
+    b.textContent = opt;
+    b.onclick = () => choose(b, opt);
+    $("answers").appendChild(b);
+  });
+}
+
+function choose(btn, opt) {
+  if (answered) return;
+  const s = STALLS[idx];
+  if (opt === s.answer) {
+    answered = true;
+    btn.classList.add("right");
+    score += wrongThis ? 5 : 10; if (!wrongThis) correct++;
+    $("score").textContent = score;
+    $("feedback").className = "feedback ok";
+    $("feedback").textContent = PRAISE[Math.floor(Math.random() * PRAISE.length)] + " " + s.why;
+    $("basket").textContent += s.icon;
+    beep(true);
+    $("nextBtn").style.display = "inline-block";
+  } else {
+    wrongThis = true;
+    btn.classList.add("wrong");
+    btn.disabled = true;
+    $("feedback").className = "feedback no";
+    $("feedback").textContent = `Chưa đúng rồi! ${s.why} Bé hãy chọn lại nhé.`;
+    beep(false);
+  }
+}
+
+$("nextBtn").onclick = () => {
+  idx++;
+  if (idx < STALLS.length) show(); else finish();
+};
+
+function finish() {
+  drawRoad();
+  $("play").style.display = "none";
+  $("end").style.display = "block";
+  $("summary").textContent = `Bé được ${score} điểm, trả lời đúng ngay lần đầu ${correct}/${STALLS.length} gian hàng. Cảm ơn bé đã giúp mẹ đi chợ!`;
+}
+
+function start() {
+  idx = 0; score = 0; correct = 0;
+  $("score").textContent = 0; $("basket").textContent = "";
+  $("play").style.display = "block"; $("end").style.display = "none";
+  show();
+}
+
+$("soundBtn").onclick = () => {
+  soundOn = !soundOn;
+  $("soundBtn").textContent = soundOn ? "🔊 Âm thanh: bật" : "🔇 Âm thanh: tắt";
+};
+
+start();
+</script>
+</body>
+</html>

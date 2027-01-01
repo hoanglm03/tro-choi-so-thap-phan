@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Đường đua so sánh</title>
+<meta name="claude:search" content="Trò chơi luyện so sánh số thập phân cho học sinh lớp 5. Chọn dấu lớn hơn, bé hơn, bằng hoặc kéo thả sắp xếp bốn số để xe đua tiến lên trong 60 giây. Ba mức độ, có âm thanh và giải thích khi sai.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#17335c;--sky:#e4f6ff;--card:#fff;--sun:#ffc928;--red:#f0434f;--green:#14935a;--blue:#1769e0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sky);color:var(--ink);font:500 18px/1.45 "Baloo 2",system-ui,sans-serif;text-align:center}
+main{max-width:760px;margin:auto;padding:12px}
+h1{font-size:clamp(34px,8vw,56px);font-weight:800;margin:8px 0;line-height:1.15}
+button{font:800 22px "Baloo 2",system-ui,sans-serif;color:var(--ink);background:var(--card);border:3px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--ink);padding:10px 20px;cursor:pointer}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+button:focus-visible{outline:4px solid var(--blue);outline-offset:3px}
+.go{background:var(--sun)}
+[hidden]{display:none!important}
+.levels{display:grid;gap:16px;max-width:460px;margin:22px auto}
+.levels small{display:block;font-size:17px;font-weight:500}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:24px;font-weight:800}
+.bar button{font-size:18px;padding:4px 12px}
+#time.low{color:var(--red)}
+.track{position:relative;height:104px;margin:14px 0;background:#56627a;border-block:10px solid;border-image:repeating-linear-gradient(90deg,var(--red) 0 24px,#fff 24px 48px) 10}
+.track::before{content:"";position:absolute;inset:50% 0 auto;border-top:4px dashed #fff9}
+.flag{position:absolute;right:0;top:0;bottom:0;width:24px;background:repeating-conic-gradient(#111 0 25%,#fff 0 50%) 0 0/16px 16px}
+#car{position:absolute;top:10px;left:0;font-size:52px;line-height:1.2;transform:scaleX(-1);transition:left .6s}
+#car.stop{animation:shake .4s}
+@keyframes shake{25%{margin-left:-7px}75%{margin-left:7px}}
+.pair{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+.num,.mid{background:var(--card);border-radius:22px;border:3px solid var(--ink)}
+.num{font-size:clamp(44px,13vw,96px);font-weight:800;padding:14px 2px}
+.mid{font-size:52px;width:68px;border-style:dashed}
+.signs{display:flex;justify-content:center;gap:16px;margin:22px}
+.signs button{font-size:56px;width:96px;line-height:1.2;background:var(--sun)}
+#cards{display:flex;justify-content:center;gap:8px;margin:14px 0}
+.tile{flex:1;min-width:0;font-size:clamp(28px,8vw,56px);padding:18px 0;touch-action:none;user-select:none}
+.tile.sel{background:var(--sun)}
+.tile.drag{position:relative;z-index:2;box-shadow:0 12px 18px #0004}
+#fb{min-height:40px;margin-top:10px;font-size:22px;font-weight:700}
+#fb.ok{color:var(--green)}
+.why{background:var(--card);color:var(--ink);border:3px solid var(--red);border-radius:18px;padding:12px}
+.why p{margin:0 0 12px;font-weight:500}
+.score{font-size:96px;font-weight:800;line-height:1.1;color:var(--blue)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<section id="start">
+  <h1>Đường đua so sánh 🏁</h1>
+  <p>So sánh đúng để xe chạy về đích. Em có 60 giây!</p>
+  <div class="levels">
+    <button data-l="0">🟢 Dễ<small>Cùng phần nguyên, một chữ số thập phân</small></button>
+    <button data-l="1">🟡 Vừa<small>Số chữ số ở phần thập phân khác nhau</small></button>
+    <button data-l="2">🔴 Khó<small>Kéo thả 4 số từ bé đến lớn</small></button>
+  </div>
+</section>
+<section id="play" hidden>
+  <div class="bar"><span id="time"></span><span id="pts"></span><span><button id="mute" aria-label="Bật hoặc tắt âm thanh">🔊</button> <button id="quit">Thoát</button></span></div>
+  <div class="track"><div class="flag"></div><div id="car">🏎️</div></div>
+  <div id="lap"></div>
+  <div id="compare">
+    <div class="pair"><div class="num" id="a"></div><div class="mid" id="mid">?</div><div class="num" id="b"></div></div>
+    <div class="signs"><button data-s="1" aria-label="Lớn hơn">&gt;</button><button data-s="-1" aria-label="Bé hơn">&lt;</button><button data-s="0" aria-label="Bằng">=</button></div>
+  </div>
+  <div id="sort">
+    <p>Xếp từ bé đến lớn (trái sang phải). Kéo thẻ, hoặc bấm 2 thẻ để đổi chỗ.</p>
+    <div id="cards"></div>
+    <button class="go" id="check">Kiểm tra</button>
+  </div>
+  <div id="fb" aria-live="polite"></div>
+</section>
+<section id="end" hidden>
+  <h1 id="praise"></h1>
+  <p>Tổng điểm</p><div class="score" id="total"></div>
+  <p id="stat" style="font-size:26px"></p>
+  <button class="go" id="again">Đua lại</button> <button id="home">Chọn mức khác</button>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+const val=s=>Math.round(parseFloat(s.replace(',','.'))*1000);
+const sign=(a,b)=>Math.sign(val(a)-val(b));
+const SYM={'-1':'<',0:'=',1:'>'};
+let level,left,last,timer,pts,right,total,pos,lock,queue,cur,order,sel,muted=false,ac;
+
+function tone(freqs,type='triangle'){
+  if(muted)return;
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+    freqs.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.11;
+      o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);
+      o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.2)});
+  }catch(e){}
+}
+
+const TRAPS=[
+  [],
+  [['0,5','0,25'],['3,2','3,125'],['7,10','7,1'],['4,09','4,9'],['2,50','2,500'],['12,3','12,29']],
+  [['0,5','0,25','0,205','0,52'],['3,2','3,125','3,25','3,02'],['7,10','7,1','7,01','7,2'],['9,8','9,75','10,1','9,805']]
+];
+function make(){
+  const n=rnd(0,30);
+  if(level===0){const x=rnd(0,9),y=Math.random()<.12?x:rnd(0,9);return [n+','+x,n+','+y]}
+  const dec=len=>n+','+String(rnd(1,10**len-1)).padStart(len,'0');
+  if(level===1){const l=mix([1,2,3]);return [dec(l[0]),dec(l[1])]}
+  const set=new Map();
+  while(set.size<4){const s=dec(rnd(1,3));set.set(val(s),s)}
+  return [...set.values()];
+}
+function next(){
+  lock=false;sel=null;$('fb').textContent='';$('fb').className='';$('mid').textContent='?';
+  // Xen câu bẫy cài sẵn vào các câu ngẫu nhiên
+  cur=queue.length&&(total<3||Math.random()<.4)?queue.shift():make();
+  if(level<2){
+    if(Math.random()<.5)cur=[cur[1],cur[0]];
+    $('a').textContent=cur[0];$('b').textContent=cur[1];
+  }else{
+    order=mix(cur);
+    while(sorted(order))order=mix(cur);
+    draw();
+  }
+}
+const sorted=a=>a.every((s,i)=>!i||val(a[i-1])<=val(s));
+
+function why(a,b){
+  const [ia,da='']=a.split(','),[ib,db='']=b.split(','),s=SYM[sign(a,b)];
+  if(+ia!==+ib)return `Phần nguyên ${ia} ${s} ${ib}, nên ${a} ${s} ${b}.`;
+  if(s==='=')return `Thêm hoặc bỏ chữ số 0 ở tận cùng bên phải phần thập phân thì số không đổi. Vậy ${a} = ${b}.`;
+  const len=Math.max(da.length,db.length),x=da.padEnd(len,'0'),y=db.padEnd(len,'0');
+  let i=0;while(x[i]===y[i])i++;
+  return `Phần nguyên bằng nhau. ${da.length!==db.length?`Viết thêm chữ số 0 cho dễ so: ${ia},${x} và ${ib},${y}. `:''}Ở hàng phần ${['mười','trăm','nghìn'][i]}: ${x[i]} ${s} ${y[i]}, nên ${a} ${s} ${b}.`;
+}
+
+function answer(ok,explain){
+  lock=true;total++;
+  const fb=$('fb');
+  if(ok){
+    right++;pts+=[10,15,30][level];pos++;move();tone([523,659,784]);
+    fb.className='ok';fb.textContent='Đúng rồi! Xe tăng tốc 🚀';
+    setTimeout(()=>{if(left>0&&!$('play').hidden&&lock)next()},900);
+  }else{
+    tone([220,165],'sawtooth');
+    const car=$('car');car.classList.remove('stop');void car.offsetWidth;car.classList.add('stop');
+    fb.innerHTML=`<div class="why"><p><b>Xe dừng lại!</b> ${explain.replace(/</g,'&lt;')}</p><p>⏸ Đồng hồ đang tạm dừng.</p><button class="go" id="cont">Đua tiếp</button></div>`;
+    $('cont').onclick=next;$('cont').focus();
+    fb.dataset.wait='1';
+  }
+  $('pts').textContent='⭐ '+pts;
+}
+function move(){
+  const step=pos%10||(pos?10:0);
+  $('car').style.left=`calc((100% - 84px) * ${step/10})`;
+  $('lap').textContent=`Vòng ${Math.max(1,Math.ceil(pos/10))}: đoạn ${step}/10`;
+}
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{
+  if(lock)return;
+  const [x,y]=cur,s=sign(x,y),ok=+b.dataset.s===s;
+  if(ok)$('mid').textContent=SYM[s];
+  answer(ok,why(x,y));
+});
+$('check').onclick=()=>{
+  if(lock)return;
+  const good=[...order].sort((x,y)=>val(x)-val(y));
+  let i=1;while(i<4&&val(order[i-1])<=val(order[i]))i++;
+  const chain=good.reduce((t,s,k)=>k?t+' '+SYM[sign(good[k-1],s)].replace('>','<')+' '+s:s,'');
+  answer(i===4,i<4?`${why(order[i-1],order[i])} Thứ tự đúng: ${chain}.`:'');
+};
+
+function draw(){
+  $('cards').innerHTML='';
+  order.forEach((s,i)=>{
+    const t=document.createElement('button');t.className='tile'+(sel===i?' sel':'');t.textContent=s;
+    let x0=null,moved=false;
+    t.onpointerdown=e=>{if(lock)return;x0=e.clientX;moved=false;t.setPointerCapture(e.pointerId)};
+    t.onpointermove=e=>{if(x0===null)return;const d=e.clientX-x0;if(Math.abs(d)>8)moved=true;if(moved){t.classList.add('drag');t.style.transform=`translateX(${d}px)`}};
+    t.onpointercancel=()=>{x0=null;draw()};
+    t.onpointerup=e=>{
+      if(x0===null)return;x0=null;
+      if(!moved)return;
+      const others=[...$('cards').children].filter(c=>c!==t);
+      const to=others.filter(c=>{const r=c.getBoundingClientRect();return e.clientX>r.left+r.width/2}).length;
+      order.splice(i,1);order.splice(to,0,s);sel=null;draw();
+    };
+    t.onclick=()=>{
+      if(lock||moved)return;
+      if(sel===null)sel=i;else{[order[sel],order[i]]=[order[i],order[sel]];sel=null}
+      draw();
+    };
+    $('cards').append(t);
+  });
+}
+
+function show(id){['start','play','end'].forEach(s=>$(s).hidden=s!==id)}
+function clock(){$('time').textContent='⏱ '+Math.ceil(left)+'s';$('time').className=left<=10?'low':''}
+function begin(l){
+  level=l;left=60;pts=right=total=pos=0;queue=mix(TRAPS[l]);
+  $('compare').hidden=l===2;$('sort').hidden=l!==2;$('pts').textContent='⭐ 0';
+  show('play');move();clock();next();tone([440,660]);
+  clearInterval(timer);last=Date.now();
+  timer=setInterval(()=>{
+    const now=Date.now(),paused=!!$('cont');
+    if(!paused)left-=(now-last)/1000;
+    last=now;
+    if(left<=0){left=0;finish()}
+    clock();
+  },100);
+}
+function finish(){
+  clearInterval(timer);lock=true;
+  const r=total?right/total:0;
+  $('praise').textContent=!right?'Cố lên nhé, lần sau em sẽ làm được! 💪':r>=.9?'Xuất sắc! Em là tay đua số 1! 🏆':r>=.7?'Giỏi lắm! Em đua rất cừ! 🎉':r>=.5?'Khá tốt! Luyện thêm chút nữa nhé! 👍':'Em đã cố gắng! Đua lại để tiến xa hơn nhé! 🌱';
+  $('total').textContent=pts;
+  $('stat').textContent=`Đúng ${right}/${total} câu`;
+  show('end');tone([523,659,784,1047]);
+}
+document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>begin(+b.dataset.l));
+$('again').onclick=()=>begin(level);
+$('home').onclick=()=>show('start');
+$('quit').onclick=()=>{clearInterval(timer);lock=true;$('fb').textContent='';show('start')};
+$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'🔇':'🔊'};
+addEventListener('keydown',e=>{
+  if($('play').hidden||level===2)return;
+  const s={'>':1,'<':-1,'=':0}[e.key];
+  if(s!==undefined)document.querySelector(`[data-s="${s}"]`).click();
+});
+</script>
+</body>
+</html>
